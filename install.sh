@@ -19,15 +19,35 @@ for required_file in server.js views.js package.json package-lock.json static/st
   fi
 done
 
-if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+if ! command -v npm >/dev/null 2>&1; then
   echo "Node.js 22.5 or later and npm are required. Install them, then rerun this installer." >&2
   exit 1
 fi
 
-node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 5)) process.exit(1)' || {
-  echo "Node.js 22.5 or later is required." >&2
+NODE_BIN=""
+NODE_CANDIDATES=(/usr/bin/node /usr/local/bin/node)
+NODE_CANDIDATES+=("$(command -v node || true)")
+for candidate in "${NODE_CANDIDATES[@]}"; do
+  if [[ ! -x "${candidate}" ]]; then
+    continue
+  fi
+  if ! "${candidate}" -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major < 22 || (major === 22 && minor < 5)) process.exit(1)' >/dev/null 2>&1; then
+    continue
+  fi
+  resolved_node="$(readlink -f "${candidate}" 2>/dev/null || printf '%s' "${candidate}")"
+  case "${resolved_node}" in
+    /root/*|/home/*)
+      continue
+      ;;
+  esac
+  NODE_BIN="${candidate}"
+  break
+done
+
+if [[ -z "${NODE_BIN}" ]]; then
+  echo "No system-wide Node.js 22.5+ executable was found. Install Node.js outside a user's home directory, then rerun this installer." >&2
   exit 1
-}
+fi
 
 if ! id cloudysave >/dev/null 2>&1; then
   if command -v useradd >/dev/null 2>&1; then
@@ -60,7 +80,6 @@ fi
 chown root:cloudysave "${CONFIG_DIR}/cloudysave.env"
 chmod 0640 "${CONFIG_DIR}/cloudysave.env"
 
-NODE_BIN="$(command -v node)"
 if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
   cat > "/etc/systemd/system/${SERVICE_NAME}.service" <<UNIT
 [Unit]
@@ -91,14 +110,14 @@ UNIT
   echo "Put an HTTPS reverse proxy in front of it before remote access."
   echo "Create the first administrator by opening the site through that proxy."
 else
-  cat > /usr/local/bin/cloudysave <<'LAUNCHER'
+  cat > /usr/local/bin/cloudysave <<LAUNCHER
 #!/usr/bin/env bash
 set -euo pipefail
 set -a
 source /etc/cloudysave/cloudysave.env
 set +a
 cd /opt/cloudysave
-exec "$(command -v node)" /opt/cloudysave/server.js
+exec "${NODE_BIN}" /opt/cloudysave/server.js
 LAUNCHER
   chmod 0755 /usr/local/bin/cloudysave
   echo "CloudySave is installed. Start it with: sudo -u cloudysave cloudysave"
