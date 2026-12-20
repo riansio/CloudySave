@@ -4,7 +4,7 @@ CloudySave is a self-hosted web app for storing files on a Linux server. It incl
 
 ## Install
 
-Clone or download this repository onto a Linux server with Python 3, then run:
+Clone or download this repository onto a Linux server with Node.js 22.5 or later, then run:
 
 ```sh
 sudo ./install.sh
@@ -23,19 +23,21 @@ sudo journalctl -u cloudysave -f
 
 On systems without systemd, start the service with `sudo -u cloudysave cloudysave`.
 
+## Uninstall
+
+Run `sudo ./uninstall.sh` to remove CloudySave and permanently delete its accounts, database, and stored files. The script asks you to type `PURGE` before deleting data. To remove the app but preserve its data and service account for a later reinstall, run `sudo ./uninstall.sh --keep-data`.
+
 ## Development
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-CLOUDYSAVE_DATA_DIR=./data .venv/bin/flask --app app run
+npm install
+npm start
 ```
 
-The development server binds to localhost by default. For local testing, visit `http://127.0.0.1:5000`. The app creates a persistent random session key in its data directory if `CLOUDYSAVE_SECRET_KEY` is not set.
+The development server binds to localhost by default. For local testing, visit `http://127.0.0.1:8080`.
 
 Run the focused tests with:
 
 ```sh
-python3 -m unittest discover -s tests
+npm test
 ```
