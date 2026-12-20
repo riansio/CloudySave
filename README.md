@@ -12,6 +12,14 @@ curl -fsSL https://raw.githubusercontent.com/riansio/CloudySave/main/install.sh 
 
 The installer downloads the complete app source from GitHub, creates a dedicated `cloudysave` system account, installs the app under `/opt/cloudysave`, and stores its database and files under `/var/lib/cloudysave`. On systemd-based systems it enables the `cloudysave` service; otherwise it installs a `cloudysave` launcher. The app listens on `127.0.0.1:8080`; put it behind an HTTPS reverse proxy (such as Caddy or nginx) before exposing it to the internet. This protects passwords, sessions, and uploaded files in transit.
 
+If you are already logged in as root and your system does not have `sudo`, run the root-only installer instead:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/riansio/CloudySave/main/install-root.sh | bash
+```
+
+The root-only installer downloads and runs the same GitHub installer; no local clone or repository files are required.
+
 To install a specific branch or tag, set `CLOUDYSAVE_REF` for the installer, for example:
 
 ```sh
