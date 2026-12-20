@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}First-time setup · CloudySave{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <div class="glass-card auth-card">
+    <div class="eyebrow">WELCOME TO YOUR CLOUD</div>
+    <h1>Make it yours.</h1>
+    <p class="muted">Create the first administrator account to set up your private CloudySave server.</p>
+    <form method="post" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Administrator username<input name="username" required minlength="3" maxlength="32" autocomplete="username" pattern="[A-Za-z0-9._-]{3,32}" autofocus></label>
+      <label>Password <span class="label-hint">12 characters minimum</span><input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+      <button class="button button-primary button-wide" type="submit">Create administrator <span>→</span></button>
+    </form>
+    <div class="setup-note"><span class="status-dot"></span>Setup closes automatically after the first admin is created.</div>
+  </div>
+</section>
+{% endblock %}

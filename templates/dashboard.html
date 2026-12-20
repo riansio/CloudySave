@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}My files · CloudySave{% endblock %}
+{% block content %}
+<section class="welcome-row">
+  <div><div class="eyebrow">YOUR PERSONAL CLOUD</div><h1>Your files, everywhere.</h1><p class="muted">A little space that’s all yours.</p></div>
+  <div class="storage-card glass-card">
+    <div class="storage-heading"><span>YOUR STORAGE</span><span class="storage-number">{{ (used / 1073741824)|round(2) }} GiB{% if quota %} / {{ (quota / 1073741824)|round(2) }} GiB{% else %} / Unlimited{% endif %}</span></div>
+    {% if quota %}<div class="progress-track"><div class="progress-fill" style="width: {{ [((used / quota) * 100), 100]|min }}%"></div></div>{% else %}<div class="progress-track"><div class="progress-fill progress-unlimited"></div></div>{% endif %}
+    <div class="storage-foot"><span>{{ ((disk_free / 1073741824)|round(1)) }} GiB free on server</span><span>{% if quota %}{{ [(((quota-used) / 1073741824)|round(2)), 0]|max }} GiB left{% else %}No user quota{% endif %}</span></div>
+  </div>
+</section>
+<section class="glass-card upload-card">
+  <div class="upload-copy"><span class="upload-icon">↑</span><div><h2>Add to your cloud</h2><p class="muted">Files up to 10 GiB per upload</p></div></div>
+  <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data" class="upload-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="file-picker"><input type="file" name="file" required><span>Choose a file</span></label>
+    <button class="button button-primary" type="submit">Upload file <span>↑</span></button>
+  </form>
+</section>
+<section class="files-section">
+  <div class="section-heading"><div><div class="eyebrow">YOUR LIBRARY</div><h2>Files <span class="count-pill">{{ files|length }}</span></h2></div></div>
+  <div class="glass-card file-list">
+    {% if files %}
+      {% for file in files %}
+        <div class="file-row">
+          <span class="file-icon">▤</span>
+          <div class="file-info"><a href="{{ url_for('download', file_id=file.id) }}">{{ file.original_name }}</a><span>{{ (file.size_bytes / 1048576)|round(2) }} MiB · {{ file.created_at }}</span></div>
+          <a class="icon-action" href="{{ url_for('download', file_id=file.id) }}" aria-label="Download {{ file.original_name }}">↓</a>
+          <form method="post" action="{{ url_for('delete_file', file_id=file.id) }}" onsubmit="return confirm('Delete this file?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="icon-action delete-action" type="submit" aria-label="Delete {{ file.original_name }}">×</button>
+          </form>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state"><span class="empty-icon">☁</span><h3>Your cloud is ready.</h3><p>Upload a file and it’ll be right here when you need it.</p></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
