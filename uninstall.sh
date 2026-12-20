@@ -6,6 +6,7 @@ DATA_DIR="/var/lib/cloudysave"
 CONFIG_DIR="/etc/cloudysave"
 SERVICE_FILE="/etc/systemd/system/cloudysave.service"
 LAUNCHER="/usr/local/bin/cloudysave"
+UNINSTALLER="/usr/local/bin/cloudysave-uninstall"
 KEEP_DATA=false
 
 usage() {
@@ -61,6 +62,7 @@ if [[ -f "${SERVICE_FILE}" ]]; then
 fi
 
 rm -f -- "${LAUNCHER}"
+rm -f -- "${UNINSTALLER}"
 rm -rf -- "${APP_DIR}"
 
 if [[ "${KEEP_DATA}" == false ]]; then

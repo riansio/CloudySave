@@ -5,16 +5,45 @@ APP_DIR="/opt/cloudysave"
 DATA_DIR="/var/lib/cloudysave"
 CONFIG_DIR="/etc/cloudysave"
 SERVICE_NAME="cloudysave"
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+UNINSTALLER="/usr/local/bin/cloudysave-uninstall"
+SOURCE_REF="${CLOUDYSAVE_REF:-refs/heads/main}"
 
 if [[ "${EUID}" -ne 0 ]]; then
   echo "Run this installer as root: sudo $0" >&2
   exit 1
 fi
 
-for required_file in server.js views.js package.json package-lock.json static/style.css; do
-  if [[ ! -f "${SCRIPT_DIR}/${required_file}" ]]; then
-    echo "Missing ${required_file}. Run install.sh from a complete CloudySave source directory." >&2
+if [[ ! "${SOURCE_REF}" =~ ^[A-Za-z0-9._/-]+$ || "${SOURCE_REF}" == *..* || "${SOURCE_REF}" == /* || "${SOURCE_REF}" == */ ]]; then
+  echo "CLOUDYSAVE_REF must be a branch or tag name (for example: refs/heads/main)." >&2
+  exit 1
+fi
+
+if [[ "${SOURCE_REF}" != refs/heads/* && "${SOURCE_REF}" != refs/tags/* ]]; then
+  SOURCE_REF="refs/heads/${SOURCE_REF}"
+fi
+
+if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+  echo "curl or wget is required to download CloudySave from GitHub." >&2
+  exit 1
+fi
+
+SOURCE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/cloudysave-install.XXXXXX")"
+trap 'rm -rf -- "$SOURCE_TMP"' EXIT
+SOURCE_ARCHIVE="${SOURCE_TMP}/source.tar.gz"
+SOURCE_DIR="${SOURCE_TMP}/source"
+mkdir -m 0700 "${SOURCE_DIR}"
+SOURCE_URL="https://codeload.github.com/riansio/CloudySave/tar.gz/${SOURCE_REF}"
+
+if command -v curl >/dev/null 2>&1; then
+  curl --fail --location --silent --show-error --retry 3 "${SOURCE_URL}" --output "${SOURCE_ARCHIVE}"
+else
+  wget --quiet --tries=3 "${SOURCE_URL}" --output-document="${SOURCE_ARCHIVE}"
+fi
+tar -xzf "${SOURCE_ARCHIVE}" --strip-components=1 -C "${SOURCE_DIR}"
+
+for required_file in server.js views.js package.json package-lock.json static/style.css uninstall.sh; do
+  if [[ ! -f "${SOURCE_DIR}/${required_file}" ]]; then
+    echo "The GitHub source is missing ${required_file}; refusing to install an incomplete app." >&2
     exit 1
   fi
 done
@@ -65,9 +94,10 @@ fi
 install -d -o root -g root -m 0755 "${APP_DIR}"
 install -d -o cloudysave -g cloudysave -m 0750 "${DATA_DIR}" "${DATA_DIR}/files" "${DATA_DIR}/tmp"
 install -d -o root -g cloudysave -m 0750 "${CONFIG_DIR}"
-install -m 0644 "${SCRIPT_DIR}/server.js" "${SCRIPT_DIR}/views.js" "${SCRIPT_DIR}/package.json" "${SCRIPT_DIR}/package-lock.json" "${APP_DIR}/"
+install -m 0644 "${SOURCE_DIR}/server.js" "${SOURCE_DIR}/views.js" "${SOURCE_DIR}/package.json" "${SOURCE_DIR}/package-lock.json" "${APP_DIR}/"
 install -d -o root -g root -m 0755 "${APP_DIR}/static"
-install -m 0644 "${SCRIPT_DIR}/static/style.css" "${APP_DIR}/static/style.css"
+install -m 0644 "${SOURCE_DIR}/static/style.css" "${APP_DIR}/static/style.css"
+install -o root -g root -m 0755 "${SOURCE_DIR}/uninstall.sh" "${UNINSTALLER}"
 
 npm ci --omit=dev --prefix "${APP_DIR}"
 
@@ -109,6 +139,7 @@ UNIT
   echo "CloudySave is running at http://127.0.0.1:8080."
   echo "Put an HTTPS reverse proxy in front of it before remote access."
   echo "Create the first administrator by opening the site through that proxy."
+  echo "To stop and remove it later, run: sudo cloudysave-uninstall"
 else
   cat > /usr/local/bin/cloudysave <<LAUNCHER
 #!/usr/bin/env bash
@@ -122,4 +153,5 @@ LAUNCHER
   chmod 0755 /usr/local/bin/cloudysave
   echo "CloudySave is installed. Start it with: sudo -u cloudysave cloudysave"
   echo "Put an HTTPS reverse proxy in front of it before remote access."
+  echo "To stop and remove it later, run: sudo cloudysave-uninstall"
 fi
